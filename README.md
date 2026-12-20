@@ -23,13 +23,13 @@ Then open **`https://localhost:8443/`** in Chrome, Edge, Firefox, or Safari. (On
 
 Pair your PS5 DualSense (or PS4 DualShock) via Bluetooth (hold **Create + PS** until the lightbar flashes), open the game in Chrome/Edge/Safari, and press any button:
 
-| Action | DualSense (CoD Flipped — Default) | Keyboard & Mouse |
+| Action | DualSense (Default) | Keyboard & Mouse |
 |---|---|---|
 | Move / Look | Left Stick / Right Stick | `WASD` / Mouse |
-| Aim Down Sights (ADS) | `L1` *(switchable to `L2` in Pause)* | `Right Click` |
-| Fire | `R1` *(switchable to `R2` in Pause)* | `Left Click` |
-| Switch Weapon | `Triangle` / `L2` & `R2` / D-Pad | `1`–`4` / Scroll / `Q` |
-| Reload / Loot & Revive | `Square` | `R` / `E` |
+| Aim Down Sights (ADS) | `L2` *(switchable to `L1` in Pause)* | `Right Click` |
+| Fire | `R2` *(switchable to `R1` in Pause)* | `Left Click` |
+| Switch Weapon | `L1` & `R1` / `Triangle` / D-Pad | `1`–`4` / Scroll / `Q` |
+| Reload / Loot & Revive | `Square` *(auto-reloads at 0 ammo)* | `R` / `E` |
 | Jump / Crouch | `Cross (✕)` / `Circle (○)` | `Space` / `C` |
 | Sprint / Melee Bash | `L3` / `R3` | `Shift` / `V` |
 | Headlamp / Pause | `D-Pad Up` / `Options` | `F` / `P` |

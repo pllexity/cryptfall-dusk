@@ -427,9 +427,9 @@
       <div id="start-pad-status"><span class="pdot"></span><span id="start-pad-text">Press any button on a paired PS5 DualSense / DualShock to connect</span></div>
 
       <div class="controls-grid">
-        <div class="ctrl-item"><span>Aim Down Sights / Fire</span><span><span class="kbd">L1 / R1</span> · <span class="kbd">RMB / LMB</span></span></div>
+        <div class="ctrl-item"><span>Aim Down Sights / Fire</span><span><span class="kbd">L2 / R2</span> · <span class="kbd">RMB / LMB</span></span></div>
         <div class="ctrl-item"><span>Move / Look</span><span><span class="kbd">L/R Stick</span> · <span class="kbd">WASD + Mouse</span></span></div>
-        <div class="ctrl-item"><span>Switch Weapons</span><span><span class="kbd">△</span> <span class="kbd">L2/R2</span> · <span class="kbd">1-4 / Wheel</span></span></div>
+        <div class="ctrl-item"><span>Switch Weapons</span><span><span class="kbd">L1/R1</span> <span class="kbd">△</span> · <span class="kbd">1-4 / Wheel</span></span></div>
         <div class="ctrl-item"><span>Reload &amp; Loot / Jump</span><span><span class="kbd">□</span> / <span class="kbd">✕</span> · <span class="kbd">R/E</span> / <span class="kbd">Space</span></span></div>
         <div class="ctrl-item"><span>Crouch / Melee Bash</span><span><span class="kbd">○</span> / <span class="kbd">R3</span> · <span class="kbd">C</span> / <span class="kbd">V</span></span></div>
         <div class="ctrl-item"><span>Sprint / Lamp / Pause</span><span><span class="kbd">L3</span> <span class="kbd">↑</span> <span class="kbd">Opt</span> · <span class="kbd">Shift</span> <span class="kbd">F</span> <span class="kbd">P</span></span></div>
@@ -447,8 +447,8 @@
         <div class="setting-row">
           <label for="pad-layout-select">DualSense Aim / Shoot Layout</label>
           <select id="pad-layout-select">
-            <option value="bumper" selected>CoD Flipped (L1 Aim / R1 Shoot)</option>
-            <option value="trigger">CoD Triggers (L2 Aim / R2 Shoot)</option>
+            <option value="trigger" selected>CoD Triggers (L2 Aim / R2 Shoot · L1/R1 Switch)</option>
+            <option value="bumper">CoD Flipped (L1 Aim / R1 Shoot · L2/R2 Switch)</option>
           </select>
         </div>
         <div class="setting-row">
@@ -1981,7 +1981,7 @@ const state = {
   mode: 'start', splitScreen: false,
   time: 0, wave: 1, waveIntermission: 0, toSpawnInWave: 0, spawnCooldown: 0,
   score: 0, kills: 0,
-  sensitivity: 1.0, padSensitivity: 1.35, padLayout: 'bumper', // 'bumper' = CoD L1 Aim / R1 Shoot!
+  sensitivity: 1.0, padSensitivity: 1.35, padLayout: 'trigger', // 'trigger' = L2 Aim / R2 Shoot, L1/R1 Switch Weapons!
   renderScale: 1.0, showPerf: true,
   pointerLocked: false, mouseDragging: false,
   players: [
@@ -2238,6 +2238,8 @@ function switchWeapon(p, idx) {
   p.lastWeaponIdx = p.weaponIdx; p.weaponIdx = idx;
   p.reloadTimer = 0; p.switchAnim = 1.0; p.fireTimer = 0.22;
   SFX.playSwitch(); if (p.id === 0) updateWeaponSlotsUI(0);
+  const w = p.weapons[idx];
+  if (w.mag === 0 && w.reserve > 0) startReload(p);
 }
 function startReload(p) {
   if (p.downed || p.reloadTimer > 0) return;
@@ -2283,7 +2285,11 @@ function performMelee(p) {
 function fireWeapon(p) {
   if (p.downed || p.fireTimer > 0 || p.reloadTimer > 0) return;
   const w = p.weapons[p.weaponIdx];
-  if (w.mag <= 0) { SFX.playDryFire(); p.fireTimer = 0.25; startReload(p); return; }
+  if (w.mag <= 0) {
+    if (w.reserve > 0) startReload(p);
+    else { SFX.playDryFire(); p.fireTimer = 0.3; }
+    return;
+  }
 
   w.mag--; p.fireTimer = w.fireRate;
   p.recoilPitch = Math.min(0.22, p.recoilPitch + w.recoil * (1 - p.ads * 0.45));
@@ -2298,30 +2304,32 @@ function fireWeapon(p) {
 
   if (w.projectile) {
     state.projectiles.push({ x:p.x+fx*0.55, y:eyeY-0.06+fy*0.55, z:p.z+fz*0.55, vx:fx*36, vy:fy*36, vz:fz*36, dmg:w.damage, life:2.8, owner:p.id });
-    return;
-  }
+  } else {
+    const spread = w.spread * (1.0 - p.ads * 0.72) * (1.0 - p.crouchBlend * 0.25);
+    for (let i = 0; i < w.pellets; i++) {
+      let dx = fx + (Math.random()-0.5)*2*spread, dy = fy + (Math.random()-0.5)*2*spread, dz = fz + (Math.random()-0.5)*2*spread;
+      const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
 
-  const spread = w.spread * (1.0 - p.ads * 0.72) * (1.0 - p.crouchBlend * 0.25);
-  for (let i = 0; i < w.pellets; i++) {
-    let dx = fx + (Math.random()-0.5)*2*spread, dy = fy + (Math.random()-0.5)*2*spread, dz = fz + (Math.random()-0.5)*2*spread;
-    const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
-
-    const wallHit = raycastWorld(p.x, eyeY, p.z, dx, dy, dz, 55);
-    let bestT = wallHit.dist, hitZ = null, isHead = false;
-    for (let zi = 0; zi < state.zombies.length; zi++) {
-      const z = state.zombies[zi]; if (z.dead) continue;
-      const sc = z.scale, zy = z.y;
-      const th = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 1.56*sc, z.z, 0.29*sc);
-      if (th > 0 && th < bestT) { bestT = th; hitZ = z; isHead = true; }
-      const tc = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 1.05*sc, z.z, 0.44*sc);
-      if (tc > 0 && tc < bestT) { bestT = tc; hitZ = z; isHead = false; }
-      const tl = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 0.52*sc, z.z, 0.37*sc);
-      if (tl > 0 && tl < bestT) { bestT = tl; hitZ = z; isHead = false; }
+      const wallHit = raycastWorld(p.x, eyeY, p.z, dx, dy, dz, 55);
+      let bestT = wallHit.dist, hitZ = null, isHead = false;
+      for (let zi = 0; zi < state.zombies.length; zi++) {
+        const z = state.zombies[zi]; if (z.dead) continue;
+        const sc = z.scale, zy = z.y;
+        const th = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 1.56*sc, z.z, 0.29*sc);
+        if (th > 0 && th < bestT) { bestT = th; hitZ = z; isHead = true; }
+        const tc = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 1.05*sc, z.z, 0.44*sc);
+        if (tc > 0 && tc < bestT) { bestT = tc; hitZ = z; isHead = false; }
+        const tl = raySphere(p.x, eyeY, p.z, dx, dy, dz, z.x, zy + 0.52*sc, z.z, 0.37*sc);
+        if (tl > 0 && tl < bestT) { bestT = tl; hitZ = z; isHead = false; }
+      }
+      const hx = p.x + dx*bestT, hy = eyeY + dy*bestT, hz = p.z + dz*bestT;
+      if (hitZ) damageZombie(hitZ, w.damage * (isHead ? w.hsMult : 1.0), isHead, hx, hy, hz, dx, dz, p.id);
+      else if (wallHit.hit) spawnSparks(hx - dx*0.08, hy - dy*0.08, hz - dz*0.08, w.id===1 ? 3 : 6);
     }
-    const hx = p.x + dx*bestT, hy = eyeY + dy*bestT, hz = p.z + dz*bestT;
-    if (hitZ) damageZombie(hitZ, w.damage * (isHead ? w.hsMult : 1.0), isHead, hx, hy, hz, dx, dz, p.id);
-    else if (wallHit.hit) spawnSparks(hx - dx*0.08, hy - dy*0.08, hz - dz*0.08, w.id===1 ? 3 : 6);
   }
+
+  // Automatically reload the instant the magazine reaches zero!
+  if (w.mag === 0 && w.reserve > 0) startReload(p);
 }
 
 function collectPickup(p, idx) {
@@ -2335,7 +2343,10 @@ function collectPickup(p, idx) {
     }
     if (!added) return false;
     SFX.playPickup('ammo'); showPickupToast(p.id, `${def.name} — Ammo Refilled`, def.color);
-    state.pickups.splice(idx, 1); return true;
+    state.pickups.splice(idx, 1);
+    const curW = p.weapons[p.weaponIdx];
+    if (curW.mag === 0 && curW.reserve > 0) startReload(p);
+    return true;
   }
   const needsHp = p.hp < p.maxHp, needsSh = (def.shield||0) > 0 && p.shield < p.maxShield;
   if (!needsHp && !needsSh && !def.speedBoost) return false;
